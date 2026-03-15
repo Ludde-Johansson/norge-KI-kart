@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Norsk KI-økosystem kart</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #ffffff;
+    color: #1a1a18;
+    min-height: 100vh;
+    padding: 20px 16px 16px;
+  }
+  h1 { font-size: 17px; font-weight: 500; color: #1a1a18; margin-bottom: 3px; padding-left: 4px; }
+  .subtitle { font-size: 12px; color: #73726c; margin-bottom: 12px; padding-left: 4px; }
+  .legends { display: flex; flex-wrap: wrap; gap: 24px; padding: 0 0 14px 4px; align-items: flex-start; }
+  .legend-block { display: flex; flex-direction: column; gap: 5px; }
+  .legend-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #9c9a92; margin-bottom: 2px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #3d3d3a; }
+  .legend-item svg { flex-shrink: 0; overflow: visible; display: block; }
+  #map { position: relative; width: 100%; overflow: auto; }
+  svg#mindmap { display: block; }
+  .node-g { transition: opacity 0.12s; }
+  .node-g:hover { opacity: 0.75; }
+  .tooltip {
+    position: fixed; background: #ffffff; border: 0.5px solid #c8c7bf;
+    border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #1a1a18;
+    max-width: 240px; pointer-events: none; z-index: 999; line-height: 1.5;
+    display: none; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+
+</style>
+</head>
+<body>
+
+<h1>Norsk KI-økosystem</h1>
+<p class="subtitle">Hold musepekeren over en node for beskrivelse. Klikk for å åpne nettside.</p>
+
+<div class="legends">
+  <div class="legend-block">
+    <div class="legend-title">Nodetype</div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#EEEDFE" stroke="#534AB7" stroke-width="2.5"/><text x="26" y="11" text-anchor="middle" dominant-baseline="central" font-size="9" fill="#3C3489" font-family="sans-serif"></text></svg>
+      Offentlig sektor / Politikk
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#E1F5EE" stroke="#0F6E56" stroke-width="2.5"/></svg>
+      Forskningsråd / Finansiering
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="2.5"/></svg>
+      Universiteter
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#FAECE7" stroke="#993C1D" stroke-width="2.5"/></svg>
+      Forskningsinstitutter
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#FAEEDA" stroke="#854F0B" stroke-width="2.5"/></svg>
+      Konsortier / Knutepunkter
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#FBEAF0" stroke="#993556" stroke-width="2.5"/></svg>
+      KI-sikkerhet / Etikk
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><ellipse cx="26" cy="11" rx="24" ry="10" fill="#EAF3DE" stroke="#3B6D11" stroke-width="2.5"/></svg>
+      Næringsliv
+    </div>
+  </div>
+  <div class="legend-block">
+    <div class="legend-title">Relasjon</div>
+    <div class="legend-item">
+      <svg width="52" height="22"><line x1="2" y1="11" x2="50" y2="11" stroke="#534AB7" stroke-width="3"/></svg>
+      Eier / huser
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><line x1="2" y1="11" x2="50" y2="11" stroke="#1D9E75" stroke-width="2" stroke-dasharray="10 5"/></svg>
+      Finansierer
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><line x1="2" y1="11" x2="50" y2="11" stroke="#b4b2a9" stroke-width="1.5"/></svg>
+      Medlem av konsortium
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><line x1="2" y1="11" x2="50" y2="11" stroke="#E8862A" stroke-width="2" stroke-dasharray="3 4"/></svg>
+      Industripartner
+    </div>
+    <div class="legend-item">
+      <svg width="52" height="22"><line x1="2" y1="11" x2="50" y2="11" stroke="#D84040" stroke-width="2" stroke-dasharray="8 3 2 3"/></svg>
+      Tilsynsmyndighet
+    </div>
+  </div>
+</div>
+
+<div id="map"><svg id="mindmap" width="100%" viewBox="0 0 1400 980"></svg></div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const svg = document.getElementById('mindmap');
+const tip = document.getElementById('tooltip');
+
+const C = {
+  gov:    { fill: '#EEEDFE', stroke: '#534AB7', text: '#3C3489' },
+  fund:   { fill: '#E1F5EE', stroke: '#0F6E56', text: '#085041' },
+  uni:    { fill: '#E6F1FB', stroke: '#185FA5', text: '#0C447C' },
+  inst:   { fill: '#FAECE7', stroke: '#993C1D', text: '#712B13' },
+  hub:    { fill: '#FAEEDA', stroke: '#854F0B', text: '#633806' },
+  safety: { fill: '#FBEAF0', stroke: '#993556', text: '#72243E' },
+  ind:    { fill: '#EAF3DE', stroke: '#3B6D11', text: '#27500A' },
+};
+
+const ES = {
+  owns:     { stroke: '#534AB7', width: 3,   dash: '' },
+  funds:    { stroke: '#1D9E75', width: 2,   dash: '10 5' },
+  member:   { stroke: '#b4b2a9', width: 1,   dash: '' },
+  industry: { stroke: '#E8862A', width: 2,   dash: '3 4' },
+  oversight:{ stroke: '#D84040', width: 2,   dash: '8 3 2 3' },
+};
+
+const nodes = [
+  // Government cluster (top-left)
+  { id:'minkd',       label:'Digitaliserings-\ndepartementet', x:180,  y:90,  rx:72, ry:27, type:'gov',    url:'https://www.regjeringen.no/no/dep/kdd/id504/', desc:'Utformer nasjonal KI- og digitaliseringsstrategi. Ansvarlig for Nasjonal digitaliseringsstrategi 2024-2030.' },
+  { id:'digdir',      label:'Digdir',                          x:370,  y:60,  rx:46, ry:22, type:'gov',    url:'https://www.digdir.no',          desc:'Digitaliseringsdirektoratet. Huser KI-Norge, det nasjonale koordineringssenteret for kunstig intelligens.' },
+  { id:'ki-norge',    label:'KI-Norge',                        x:520,  y:40,  rx:46, ry:22, type:'gov',    url:'https://www.ki-norge.no',         desc:'Nasjonalt KI-knutepunkt i Digdir. Fremmer ansvarlig bruk av generativ KI og driver den nasjonale KI-sandkassen.' },
+  { id:'nkom',        label:'Nkom',                            x:190,  y:190, rx:44, ry:22, type:'gov',    url:'https://www.nkom.no',             desc:'Nasjonal kommunikasjonsmyndighet. Utpekt som nasjonal koordinerende tilsynsmyndighet for EU KI-forordningen.' },
+  { id:'datatilsynet',label:'Datatilsynet',                    x:370,  y:165, rx:56, ry:22, type:'gov',    url:'https://www.datatilsynet.no',     desc:'Norsk personvernmyndighet. Driver regulatorisk sandkasse for testing av KI-systemer under GDPR.' },
+  { id:'kisandkasse', label:'KI-sandkasse',                    x:530,  y:145, rx:52, ry:22, type:'safety', url:'https://www.datatilsynet.no/kunstig-intelligens/sandkassen/', desc:'Datatilsynets sandkasse: gjor det mulig for bedrifter a teste KI-systemer i et kontrollert, GDPR-compliant miljo.' },
+  { id:'noreg',       label:'Norsk\nAkkreditering',            x:190,  y:285, rx:56, ry:27, type:'gov',    url:'https://www.akkreditert.no',      desc:'Nasjonal akkrediteringsorgan for samsvarsevurdering under EU KI-forordningen.' },
+  { id:'nsm',         label:'NSM',                             x:90,   y:375, rx:40, ry:22, type:'gov',    url:'https://www.nsm.no',              desc:'Nasjonal sikkerhetsmyndighet. Ansvarlig for cybersikkerhet og KI-relaterte sikkerhetsrisikoer.' },
+  { id:'ffi',         label:'FFI',                             x:220,  y:395, rx:38, ry:22, type:'inst',   url:'https://www.ffi.no',              desc:'Forsvarets forskningsinstitutt. Sentral aktor for KI innen sikkerhet og forsvar.' },
+
+  // Funding cluster (top-right)
+  { id:'rcn',         label:'Norges\nForskningsrad',           x:1130, y:80,  rx:76, ry:27, type:'fund',   url:'https://www.forskningsradet.no',  desc:'Finansierer KI-milliarden (NOK 1 mrd.). Hovedfinansior for NorwAI, NORA, NAIC og de seks nasjonale KI-sentrene fra 2025.' },
+  { id:'eu',          label:'EU / Horisont\nEuropa',           x:1300, y:80,  rx:66, ry:27, type:'fund',   url:'https://research-and-innovation.ec.europa.eu/funding/funding-opportunities/funding-programmes-and-open-calls/horizon-europe_en', desc:'Norge deltar i Horisont Europa og EuroHPC. Viktig kilde til medfinansiering av norske KI-konsortier.' },
+  { id:'innovnor',    label:'Innovasjon\nNorge',               x:1220, y:185, rx:64, ry:22, type:'fund',   url:'https://www.innovasjonnorge.no',   desc:'Finansierer KI-adopsjon i norske bedrifter og stotter Digitale Innovasjonshubber.' },
+
+  // NORA + safety (centre-left)
+  { id:'nora',        label:'NORA',                            x:490,  y:360, rx:46, ry:24, type:'hub',    url:'https://www.nora.ai',             desc:'Norsk KI-forskningskonsortium. 8 universiteter, 5 hogskoler, 5 forskningsinstitutter. Driver forskerskoler og Nordisk KI-partnerskap.' },
+  { id:'nais',        label:'NAIS',                            x:350,  y:435, rx:40, ry:22, type:'hub',    url:'https://www.aisociety.no',             desc:'Norsk forening for kunstig intelligens. Ideell og apen. Fremmer KI nasjonalt og internasjonalt. Medlem av EurAI.' },
+  { id:'langsikt',    label:'Langsikt',                        x:350,  y:515, rx:46, ry:22, type:'safety', url:'https://www.langsikt.no',         desc:'Norsk tenketank for KI-sikkerhet. Fokuserer pa langsiktige KI-risikoer, politikk og feltbygging. Tilknyttet EA- og KI-sikkerhetsmiljoer.' },
+  { id:'cicero',      label:'CICERO',                          x:350,  y:595, rx:42, ry:22, type:'safety', url:'https://www.cicero.no',      desc:'Senter for internasjonale klimastudier. Medlem i konsortiet for baerekraftig og etisk KI.' },
+
+  // Universities (left column, near NORA)
+  { id:'uio',         label:'UiO',                             x:115,  y:490, rx:38, ry:22, type:'uni',    url:'https://www.uio.no',              desc:'Universitetet i Oslo. Kjernemedlem i NORA. Huser senter for palitelig KI og KI & kreativitet.' },
+  { id:'ntnu',        label:'NTNU',                            x:115,  y:560, rx:38, ry:22, type:'uni',    url:'https://www.ntnu.no',             desc:'Norges teknisk-naturvitenskapelige universitet. Huser NorwAI og NAIL. Leder Maritimt KI-senter.' },
+  { id:'uib',         label:'UiB',                             x:115,  y:630, rx:38, ry:22, type:'uni',    url:'https://www.uib.no',              desc:'Universitetet i Bergen. Medlem av NORA og NAIC.' },
+  { id:'uit',         label:'UiT',                             x:115,  y:700, rx:38, ry:22, type:'uni',    url:'https://www.uit.no',              desc:'Norges arktiske universitet. Medlem av NORA og NAIC.' },
+  { id:'oslomet',     label:'OsloMet',                         x:235,  y:748, rx:44, ry:22, type:'uni',    url:'https://www.oslomet.no',          desc:'Oslo Metropolitan University. NORA-medlem, del av konsortiet for kroppsliggjort KI.' },
+  { id:'nmbu',        label:'NMBU',                            x:115,  y:775, rx:38, ry:22, type:'uni',    url:'https://www.nmbu.no',             desc:'Norges miljo- og biovitenskapelige universitet. Medlem av NORA.' },
+  { id:'bi',          label:'BI',                              x:235,  y:820, rx:32, ry:22, type:'uni',    url:'https://www.bi.no',               desc:'Handelshoyskolen BI. NORA-hogskolemedlem. Del av konsortiet for baerekraftig KI-senter.' },
+  { id:'uia',         label:'UiA',                             x:355,  y:775, rx:36, ry:22, type:'uni',    url:'https://www.uia.no',              desc:'Universitetet i Agder. NORA-medlem, del av senter for KI og kreativitet.' },
+
+  // NorwAI + NAIL (centre)
+  { id:'norwai',      label:'NorwAI',                          x:690,  y:320, rx:46, ry:24, type:'hub',    url:'https://www.ntnu.edu/norwai',     desc:'Norsk senter for KI-innovasjon. Finansiert av Forskningsradet. Basert ved NTNU. Koordinerer 3 universiteter, 2 institutter og 12 industripartnere.' },
+  { id:'nail',        label:'NAIL',                            x:690,  y:430, rx:40, ry:22, type:'hub',    url:'https://www.ntnu.edu/ai/nail',    desc:'Norwegian Open AI Lab ved NTNU. Nettverksknutepunkt for akademia, studenter, naringsliv og offentlig sektor.' },
+
+  // NAIC + research institutes (centre-right)
+  { id:'naic',        label:'Norsk KI-sky\n(NAIC)',            x:960,  y:320, rx:64, ry:27, type:'hub',    url:'https://www.naic.no',             desc:'Nasjonal KI-datainfrastruktur. Partnere: UiO, NTNU, UiB, UiT, UiA, SINTEF, Simula, NORCE, SIGMA2, NORA.' },
+  { id:'sigma2',      label:'SIGMA2',                          x:1140, y:320, rx:44, ry:22, type:'ind',    url:'https://www.sigma2.no',           desc:'Nasjonal leverandor av HPC-infrastruktur. NAIC-konsortiummedlem.' },
+  { id:'sintef',      label:'SINTEF',                          x:1070, y:430, rx:44, ry:22, type:'inst',   url:'https://www.sintef.no',           desc:'Skandinavias storste uavhengige forskningsinstitutt. Medlem av NorwAI, NORA og NAIC. Leder Norsk senter for KI-beslutninger.' },
+  { id:'simula',      label:'Simula',                          x:1070, y:510, rx:44, ry:22, type:'inst',   url:'https://www.simula.no',           desc:'Simula Research Laboratory. Medlem av NORA og NAIC. Leder Norsk senter for baerekraftig, risikobevisst og etisk KI.' },
+  { id:'norce',       label:'NORCE',                           x:1070, y:590, rx:44, ry:22, type:'inst',   url:'https://www.norceresearch.no',    desc:'Norwegian Research Centre. Medlem av NORA og NAIC.' },
+  { id:'nreg',        label:'Norsk\nRegnesentral',             x:1070, y:670, rx:60, ry:27, type:'inst',   url:'https://www.nr.no',               desc:'Norsk Regnesentral. Medlem av NorwAI og NORA. Del av Norsk senter for palitelig KI.' },
+
+  // Industry (right)
+  { id:'equinor',     label:'Equinor',                         x:1270, y:430, rx:46, ry:22, type:'ind',    url:'https://www.equinor.com',         desc:'Stor industripartner i Maritimt KI-senter og NorwAI.' },
+  { id:'telenor',     label:'Telenor',                         x:1270, y:510, rx:46, ry:22, type:'ind',    url:'https://www.telenor.no',          desc:'Stor NorwAI-industripartner. KI-bruk i telekommunikasjon.' },
+  { id:'kongsberg',   label:'Kongsberg',                       x:1270, y:590, rx:52, ry:22, type:'ind',    url:'https://www.kongsberg.com',       desc:'Nokkelpartner i Maritimt KI-senter. Avanserte autonome systemer.' },
+  { id:'dnv',         label:'DNV',                             x:1270, y:670, rx:38, ry:22, type:'ind',    url:'https://www.dnv.com',             desc:'Partner i Maritimt KI-senter. Risikovurdering og standarder.' },
+
+  // 2025 national centres (bottom)
+  { id:'maritimeai',  label:'Maritimt KI-\nsenter',            x:840,  y:800, rx:62, ry:27, type:'hub',    url:'https://www.ntnu.edu/web/mai',       desc:'Nasjonalt senter for KI i skipsfart. Ledet av NTNU. Partnere: Kongsberg, Equinor, DNV, Vard. NOK 100 mill. over 5 ar.' },
+  { id:'trustai',     label:'TRUST',                           x:490,  y:870, rx:46, ry:27, type:'hub',    url:'https://www.trust-aicentre.no/english/',          desc:'Norsk senter for palitelig KI (TRUST). Partnere: UiO, Norsk Regnesentral, SINTEF. Fokus: rettferdig, transparent og ansvarlig KI.' },
+  { id:'sustainai',   label:'SURE-AI',                         x:660,  y:870, rx:50, ry:27, type:'hub',    url:'https://www.sure-ai.no',           desc:'Norsk senter for baerekraftig, risikobevisst og etisk KI. Ledet av Simula. 19 partner-institusjoner inkl. BI, UiO, NTNU, UiT, CICERO. Apnet desember 2025.' },
+  { id:'creativeai',  label:'NCEI',                            x:490,  y:940, rx:40, ry:27, type:'hub',    desc:'Norwegian Centre for Embodied Intelligence (NCEI). Et av de seks nasjonale KI-sentrene. Fokus: robotikk og kroppsliggjort KI med generaliserbare evner. Partnere: NTNU, OsloMet, UiT og flere.' },
+  { id:'embodiedai',  label:'MishMash',                        x:660,  y:940, rx:50, ry:27, type:'hub',    url:'https://www.mishmash.no',         desc:'MishMash – Senter for KI og kreativitet. Ledet av UiO. 200+ forskere fra 19 norske institusjoner. Utforsker KI i og gjennom kreative praksiser: musikk, kunst, design, film og kulturarv.' },
+  { id:'aidecision',  label:'AID',                             x:960,  y:870, rx:40, ry:27, type:'hub',    url:'https://www.aid-center.no',       desc:'Norwegian Centre on AI for Decisions (AID). Ledet av NTNU og SINTEF. Fokus: KI-basert beslutningstaking for energi, helse, transport og industri.' },
+  { id:'integreat',   label:'Integreat',                       x:790,  y:870, rx:50, ry:27, type:'hub',    url:'https://www.integreat.no',         desc:'Norsk senter for kunnskapsdrevet maskinlaering (SFF). Ledet av UiO, med UiT og Norsk Regnesentral. Finansiert 2023-2033. Fokus: baerekraftig, noyaktig og etisk ML.' },
+];
+
+const edges = [
+  // Ownership / housing
+  ['minkd','digdir',        'owns'],
+  ['digdir','ki-norge',     'owns'],
+  ['minkd','nkom',          'owns'],
+  ['minkd','noreg',         'owns'],
+  ['minkd','nsm',           'owns'],
+  ['datatilsynet','kisandkasse','owns'],
+  ['ntnu','nail',           'owns'],
+
+  // Oversight
+  ['nkom','datatilsynet',   'oversight'],
+  ['nsm','ffi',             'oversight'],
+
+  // Funding
+  ['eu','rcn',              'funds'],
+  ['rcn','nora',            'funds'],
+  ['rcn','norwai',          'funds'],
+  ['rcn','naic',            'funds'],
+  ['rcn','trustai',         'funds'],
+  ['rcn','creativeai',      'funds'],
+  ['rcn','embodiedai',      'funds'],
+  ['rcn','sustainai',       'funds'],
+  ['rcn','aidecision',      'funds'],
+  ['rcn','maritimeai',      'funds'],
+  ['innovnor','rcn',        'funds'],
+
+  // NORA membership
+  ['nora','uio',            'member'],
+  ['nora','ntnu',           'member'],
+  ['nora','uib',            'member'],
+  ['nora','uit',            'member'],
+  ['nora','oslomet',        'member'],
+  ['nora','nmbu',           'member'],
+  ['nora','bi',             'member'],
+  ['nora','uia',            'member'],
+  ['nora','sintef',         'member'],
+  ['nora','simula',         'member'],
+  ['nora','norce',          'member'],
+  ['nora','nreg',           'member'],
+  ['nais','nora',           'member'],
+  ['langsikt','nora',       'member'],
+  ['cicero','nora',         'member'],
+
+  // NorwAI membership
+  ['norwai','ntnu',         'member'],
+  ['norwai','uio',          'member'],
+  ['norwai','sintef',       'member'],
+  ['norwai','nreg',         'member'],
+  ['nail','norwai',         'member'],
+
+  // NAIC membership
+  ['naic','uio',            'member'],
+  ['naic','ntnu',           'member'],
+  ['naic','uib',            'member'],
+  ['naic','sintef',         'member'],
+  ['naic','simula',         'member'],
+  ['naic','norce',          'member'],
+  ['naic','sigma2',         'member'],
+
+  // KI-sandkasse links to KI-Norge
+  ['kisandkasse','ki-norge','member'],
+
+  // 2025 centres membership
+  ['uio','trustai',         'member'],
+  ['sintef','trustai',      'member'],
+  ['nreg','trustai',        'member'],
+  ['uio','creativeai',      'member'],
+  ['uia','creativeai',      'member'],
+  ['ntnu','embodiedai',     'member'],
+  ['oslomet','embodiedai',  'member'],
+  ['uit','embodiedai',      'member'],
+  ['simula','sustainai',    'member'],
+  ['ntnu','sustainai',      'member'],
+  ['bi','sustainai',        'member'],
+  ['cicero','sustainai',    'member'],
+  ['sintef','aidecision',   'member'],
+  ['ntnu','aidecision',     'member'],
+  ['ntnu','maritimeai',     'member'],
+  ['rcn','integreat',       'funds'],
+  ['uio','integreat',       'member'],
+  ['uit','integreat',       'member'],
+  ['nreg','integreat',      'member'],
+
+  // Industry
+  ['equinor','norwai',      'industry'],
+  ['telenor','norwai',      'industry'],
+  ['equinor','maritimeai',  'industry'],
+  ['kongsberg','maritimeai','industry'],
+  ['dnv','maritimeai',      'industry'],
+];
+
+const nm = {};
+nodes.forEach(n => nm[n.id] = n);
+
+const ns2 = 'http://www.w3.org/2000/svg';
+function mkEl(tag, attrs) {
+  const e = document.createElementNS(ns2, tag);
+  Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k,v));
+  return e;
+}
+
+// Edges (drawn first, behind nodes)
+edges.forEach(([a, b, type]) => {
+  const na = nm[a], nb = nm[b];
+  if (!na || !nb) return;
+  const s = ES[type] || ES.member;
+  const attrs = {
+    x1: na.x, y1: na.y, x2: nb.x, y2: nb.y,
+    stroke: s.stroke, 'stroke-width': s.width, opacity: 0.75, fill: 'none',
+  };
+  if (s.dash) attrs['stroke-dasharray'] = s.dash;
+  svg.appendChild(mkEl('line', attrs));
+});
+
+// Nodes
+const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+nodes.forEach(n => {
+  const c = C[n.type];
+  const g = mkEl('g', { class: 'node-g', cursor: n.url ? 'pointer' : 'default' });
+
+  g.appendChild(mkEl('ellipse', {
+    cx: n.x, cy: n.y, rx: n.rx, ry: n.ry,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': 2.5,
+  }));
+
+  const lines = n.label.split('\n');
+  if (lines.length === 1) {
+    const t = mkEl('text', { x: n.x, y: n.y, 'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':11, 'font-weight':500, fill: c.text, 'font-family': font });
+    t.textContent = lines[0];
+    g.appendChild(t);
+  } else {
+    const t1 = mkEl('text', { x: n.x, y: n.y - 7, 'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':11, 'font-weight':500, fill: c.text, 'font-family': font });
+    t1.textContent = lines[0];
+    const t2 = mkEl('text', { x: n.x, y: n.y + 7, 'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':11, 'font-weight':500, fill: c.text, 'font-family': font });
+    t2.textContent = lines[1];
+    g.appendChild(t1);
+    g.appendChild(t2);
+  }
+
+  g.addEventListener('mouseenter', () => {
+    const name = n.label.replace('\n', ' ');
+    const hint = n.url ? `<span style="color:#185FA5;font-size:11px;display:block;margin-top:4px">Klikk for aa aapne nettside</span>` : '';
+    tip.innerHTML = `<strong style="font-size:13px">${name}</strong><br><span style="color:#73726c;font-size:12px">${n.desc}</span>${hint}`;
+    tip.style.display = 'block';
+    const pt = svg.createSVGPoint();
+    pt.x = n.x; pt.y = n.y - n.ry - 8;
+    const sc = pt.matrixTransform(svg.getScreenCTM());
+    const tw = tip.offsetWidth || 220;
+    tip.style.left = Math.max(4, sc.x - tw / 2) + 'px';
+    tip.style.top = (sc.y - tip.offsetHeight - 4) + 'px';
+  });
+  g.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  g.addEventListener('click', () => { if (n.url) window.open(n.url, '_blank', 'noopener'); });
+
+  svg.appendChild(g);
+});
+</script>
+</body>
+</html>
